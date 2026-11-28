@@ -2,7 +2,7 @@ from torch import nn
 
 def Block(in_channels, out_channels) :
     return nn.Sequential(
-        nn.Conv1d(in_channels, out_channels, kernel_size=3, padding=2),
+        nn.Conv2d(in_channels, out_channels, kernel_size=(5, 1), padding='same'),
         nn.ReLU(),
     )
     
@@ -15,32 +15,38 @@ This model will be used as a baseline
 
 
 class ShallowDeepConvLSTM(nn.Module) :
-    def __init__(self, num_classes, channel_hidden, lstm_hidden: int = 128) :
+    def __init__(self, num_classes, channel_hidden, lstm_hidden: int = 128, dropout=0.5) :
         super().__init__()
-        self.cnn1 = Block(12, channel_hidden)
+        self.num_classes = num_classes
+        self.cnn1 = Block(1, channel_hidden)
         self.cnn2 = Block(channel_hidden, channel_hidden)
         self.cnn3 = Block(channel_hidden, channel_hidden)
+        self.cnn4 = Block(channel_hidden, channel_hidden)
 
         self.lstm = nn.LSTM(
-            input_size=channel_hidden,
+            input_size=channel_hidden * 12,
             hidden_size=lstm_hidden,
             num_layers=1,
             batch_first=True,
         )
-
+        self.dropout = nn.Dropout(dropout)
         self.classifier = nn.Linear(lstm_hidden, num_classes)
 
     def forward(self, x) :
         B, W, limbs, axes = x.shape
 
-        x = x.reshape(B, W, limbs * axes).permute(0, 2, 1) # (B, 12, W)
+        x = x.reshape(B, W, limbs * axes).unsqueeze(-1).permute(0, 3, 1, 2) # (B, W, 4, 3) -> (B, 1, W, 12)
 
         x = self.cnn1(x)
         x = self.cnn2(x)
-        x = self.cnn3(x) # (B, 64, W)
+        x = self.cnn3(x)
+        x = self.cnn4(x) # (B, 64, W, 12)
 
-        x = x.permute(0, 2, 1)
+        x = x.permute(0, 2, 1, 3).reshape(B, W, 64 * 12)
+
         lstm_out, _ = self.lstm(x)
 
-        logits = self.classifier(lstm_out[:, -1, :])
+        x = self.dropout(lstm_out[:, -1, :])
+
+        logits = self.classifier(x)
         return logits

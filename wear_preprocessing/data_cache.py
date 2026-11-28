@@ -29,7 +29,11 @@ def find_actions_intervals(df: pd.DataFrame) :
 
 def cache_all(RAW_PATH, filenames) :
     for filename in filenames:
-        df = pd.read_csv(os.path.join(RAW_PATH, filename), low_memory=False).dropna(subset=FLAT_COLS)
+        df = (
+            pd.read_csv(os.path.join(RAW_PATH, filename), low_memory=False)
+            .dropna(subset=FLAT_COLS)
+            .reset_index(drop=True)
+        )
 
         name = filename.split(".")[0]
 
