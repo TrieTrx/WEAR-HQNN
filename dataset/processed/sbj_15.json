@@ -1,0 +1,227 @@
+[
+    {
+        "start": 0,
+        "end": 113,
+        "label": "NULL"
+    },
+    {
+        "start": 114,
+        "end": 2234,
+        "label": "jogging (sidesteps)"
+    },
+    {
+        "start": 2235,
+        "end": 2319,
+        "label": "NULL"
+    },
+    {
+        "start": 2320,
+        "end": 5380,
+        "label": "jogging (sidesteps)"
+    },
+    {
+        "start": 5381,
+        "end": 5759,
+        "label": "NULL"
+    },
+    {
+        "start": 5760,
+        "end": 9450,
+        "label": "jogging (butt-kicks)"
+    },
+    {
+        "start": 9451,
+        "end": 9708,
+        "label": "NULL"
+    },
+    {
+        "start": 9709,
+        "end": 10494,
+        "label": "jogging (butt-kicks)"
+    },
+    {
+        "start": 10495,
+        "end": 11185,
+        "label": "NULL"
+    },
+    {
+        "start": 11186,
+        "end": 16065,
+        "label": "stretching (shoulders)"
+    },
+    {
+        "start": 16066,
+        "end": 16805,
+        "label": "NULL"
+    },
+    {
+        "start": 16806,
+        "end": 21863,
+        "label": "lunges"
+    },
+    {
+        "start": 21864,
+        "end": 24266,
+        "label": "NULL"
+    },
+    {
+        "start": 24267,
+        "end": 29220,
+        "label": "stretching (hamstrings)"
+    },
+    {
+        "start": 29221,
+        "end": 32482,
+        "label": "NULL"
+    },
+    {
+        "start": 32483,
+        "end": 37173,
+        "label": "burpees"
+    },
+    {
+        "start": 37174,
+        "end": 42991,
+        "label": "NULL"
+    },
+    {
+        "start": 42992,
+        "end": 47923,
+        "label": "lunges (complex)"
+    },
+    {
+        "start": 47924,
+        "end": 53798,
+        "label": "NULL"
+    },
+    {
+        "start": 53799,
+        "end": 59850,
+        "label": "stretching (lumbar rotation)"
+    },
+    {
+        "start": 59851,
+        "end": 62138,
+        "label": "NULL"
+    },
+    {
+        "start": 62139,
+        "end": 64455,
+        "label": "bench-dips"
+    },
+    {
+        "start": 64456,
+        "end": 67464,
+        "label": "NULL"
+    },
+    {
+        "start": 67465,
+        "end": 69559,
+        "label": "bench-dips"
+    },
+    {
+        "start": 69560,
+        "end": 69893,
+        "label": "NULL"
+    },
+    {
+        "start": 69894,
+        "end": 74764,
+        "label": "jogging"
+    },
+    {
+        "start": 74765,
+        "end": 75310,
+        "label": "NULL"
+    },
+    {
+        "start": 75311,
+        "end": 80351,
+        "label": "jogging (rotating arms)"
+    },
+    {
+        "start": 80352,
+        "end": 81009,
+        "label": "NULL"
+    },
+    {
+        "start": 81010,
+        "end": 85113,
+        "label": "jogging (skipping)"
+    },
+    {
+        "start": 85114,
+        "end": 90336,
+        "label": "NULL"
+    },
+    {
+        "start": 90337,
+        "end": 92501,
+        "label": "push-ups"
+    },
+    {
+        "start": 92502,
+        "end": 94334,
+        "label": "NULL"
+    },
+    {
+        "start": 94335,
+        "end": 96690,
+        "label": "push-ups"
+    },
+    {
+        "start": 96691,
+        "end": 97579,
+        "label": "NULL"
+    },
+    {
+        "start": 97580,
+        "end": 102457,
+        "label": "stretching (triceps)"
+    },
+    {
+        "start": 102458,
+        "end": 103478,
+        "label": "NULL"
+    },
+    {
+        "start": 103479,
+        "end": 108109,
+        "label": "sit-ups"
+    },
+    {
+        "start": 108110,
+        "end": 109969,
+        "label": "NULL"
+    },
+    {
+        "start": 109970,
+        "end": 114914,
+        "label": "sit-ups (complex)"
+    },
+    {
+        "start": 114915,
+        "end": 115921,
+        "label": "NULL"
+    },
+    {
+        "start": 115922,
+        "end": 122306,
+        "label": "stretching (lunging)"
+    },
+    {
+        "start": 122307,
+        "end": 125134,
+        "label": "NULL"
+    },
+    {
+        "start": 125135,
+        "end": 129994,
+        "label": "push-ups (complex)"
+    },
+    {
+        "start": 129995,
+        "end": 130149,
+        "label": "NULL"
+    }
+]
