@@ -3,6 +3,7 @@ from torch import nn
 def Block(in_channels, out_channels) :
     return nn.Sequential(
         nn.Conv2d(in_channels, out_channels, kernel_size=(5, 1), padding='same'),
+        nn.BatchNorm2d(out_channels),
         nn.ReLU(),
     )
     
