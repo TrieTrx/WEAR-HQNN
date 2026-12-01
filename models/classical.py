@@ -9,7 +9,7 @@ def Block(in_channels, out_channels) :
     
 
 '''
-Inspired by ShallowDeepConvLSTM (Bock et al., 2021)
+Model is used from ShallowDeepConvLSTM (Bock et al., 2021)
 
 This model will be used as a baseline
 '''
