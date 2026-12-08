@@ -22,6 +22,7 @@ class ShallowDeepConvLSTM(nn.Module) :
         self.num_classes = num_classes
         self.cnn1 = Block(1, channel_hidden)
         self.cnn2 = Block(channel_hidden, channel_hidden)
+        self.pool = nn.MaxPool2d(kernel_size=(2, 1))
         self.cnn3 = Block(channel_hidden, channel_hidden)
         self.cnn4 = Block(channel_hidden, channel_hidden)
 
@@ -41,10 +42,11 @@ class ShallowDeepConvLSTM(nn.Module) :
 
         x = self.cnn1(x)
         x = self.cnn2(x)
+        x = self.pool(x)
         x = self.cnn3(x)
         x = self.cnn4(x) # (B, 64, W, 12)
 
-        x = x.permute(0, 2, 1, 3).reshape(B, W, 64 * 12)
+        x = x.permute(0, 2, 1, 3).reshape(B, x.shape[2], 64 * 12)
 
         lstm_out, _ = self.lstm(x)
 

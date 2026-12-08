@@ -126,7 +126,8 @@ def fit(
             train_loader.dataset,
             num_classes,
             device
-        )
+        ),
+        label_smoothing=0.1
     )
 
     # Normal loss for validation
