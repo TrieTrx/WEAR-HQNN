@@ -1,9 +1,11 @@
 from pathlib import Path
+import torch
 
 from torch.utils.data import DataLoader
 
 from wear_preprocessing.dataloader import WearDataset
 from models.classical import ShallowDeepConvLSTM
+from models.quantum import QuantumShallowDeepConvLSTM
 from train import fit
 
 
@@ -20,6 +22,9 @@ if __name__ == "__main__":
     print(X_batch.shape)
     print(y_batch.shape)
 
-    model = ShallowDeepConvLSTM(num_classes=19, channel_hidden=64, lstm_hidden=128)
+    model = QuantumShallowDeepConvLSTM(num_classes=19, channel_hidden=64, lstm_hidden=128)
+
+    # X_dummy = torch.zeros(1, 100, 4, 3, dtype=torch.float32)
+    # dummy_res = model(X_dummy)
 
     fit(model, dataloader_train, dataloader_val, epochs=5)
