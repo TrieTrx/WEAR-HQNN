@@ -18,17 +18,29 @@ class AngleEmbedding(nn.Module) :
         half_x = x * 0.5
         c_in, s_in = torch.cos(half_x), torch.sin(half_x)
         if self.rotation == "X" :
-            c_in = torch.complex(c_in, torch.zeros_like(c_in))
-            s_in = torch.complex(torch.zeros_like(s_in), -s_in)
+            c_in_re, c_in_im = c_in, torch.zeros_like(c_in)
+            s_in_re, s_in_im = torch.zeros_like(s_in), -s_in
+        else:
+            c_in_re, c_in_im = c_in, torch.zeros_like(c_in)
+            s_in_re, s_in_im = s_in, torch.zeros_like(s_in)
 
-        state = torch.stack([c_in[:, 0], s_in[:, 0]], dim=-1) # (B, 2)
+        state_re = torch.stack([c_in_re[:, 0], s_in_re[:, 0]], dim=-1)
+        state_im = torch.stack([c_in_im[:, 0], s_in_im[:, 0]], dim=-1)
         for q in range(1, n_qubits) :
-            q_vec = torch.stack([c_in[:, q], s_in[:, q]], dim=-1)
-            state = (state.unsqueeze(-1) * q_vec.unsqueeze(1)).reshape(B, -1)
+            q_vec_re = torch.stack([c_in_re[:, q], s_in_re[:, q]], dim=-1)
+            q_vec_im = torch.stack([c_in_im[:, q], s_in_im[:, q]], dim=-1)
+            state_re_next = (
+                state_re.unsqueeze(-1) * q_vec_re.unsqueeze(1)
+                - state_im.unsqueeze(-1) * q_vec_im.unsqueeze(1)
+            )
+            state_im_next = (
+                state_re.unsqueeze(-1) * q_vec_im.unsqueeze(1)
+                + state_im.unsqueeze(-1) * q_vec_re.unsqueeze(1)
+            )
+            state_re = state_re_next.reshape(B, -1)
+            state_im = state_im_next.reshape(B, -1)
 
-        if not state.is_complex() :
-            state = torch.complex(state, torch.zeros_like(state))
-        return state
+        return state_re, state_im
 
 class BasicEntanglerLayer(nn.Module) :
     def __init__(self, n_qubits, n_layers) :
@@ -69,7 +81,7 @@ class BasicEntanglerLayer(nn.Module) :
 
     def forward(self, x) :
         B = x.shape[0]
-        state = self.angleEmbedding(x)
+        state_re, state_im = self.angleEmbedding(x)
 
         half_w = self.weights * 0.5
         cos_w, sin_w = torch.cos(half_w), torch.sin(half_w)
@@ -77,18 +89,29 @@ class BasicEntanglerLayer(nn.Module) :
             for q in range(self.n_qubits) :
                 left = 1 << q
                 right = 1 << (self.n_qubits - q - 1)
-                state_bit = state.view(B, left, 2, right)
-                s0 = state_bit[:, :, 0, :]
-                s1 = state_bit[:, :, 1, :]
+                state_re_bit = state_re.view(B, left, 2, right)
+                state_im_bit = state_im.view(B, left, 2, right)
+                s0_re = state_re_bit[:, :, 0, :]
+                s1_re = state_re_bit[:, :, 1, :]
+                s0_im = state_im_bit[:, :, 0, :]
+                s1_im = state_im_bit[:, :, 1, :]
                 cw = cos_w[l, q]
                 sw = sin_w[l, q]
-                new_s0 = cw * s0 - 1j * sw * s1
-                new_s1 = cw * s1 - 1j * sw * s0
-                state = torch.stack([new_s0, new_s1], dim=2).reshape(B, -1)
+                new_s0_re = cw * s0_re + sw * s1_im
+                new_s0_im = cw * s0_im - sw * s1_re
+                new_s1_re = cw * s1_re + sw * s0_im
+                new_s1_im = cw * s1_im - sw * s0_re
+                state_re = torch.stack(
+                    [new_s0_re, new_s1_re], dim=2
+                ).reshape(B, -1)
+                state_im = torch.stack(
+                    [new_s0_im, new_s1_im], dim=2
+                ).reshape(B, -1)
 
-            state = state[:, self.cnot_perm]
+            state_re = state_re[:, self.cnot_perm]
+            state_im = state_im[:, self.cnot_perm]
 
-        probs = (state * state.conj()).real # (B, 2^n) 
+        probs = state_re.square() + state_im.square()
         return probs @ self.z_signs.to(probs.dtype)
 
 
