@@ -57,6 +57,8 @@ def main():
     X_batch, y_batch = next(iter(dataloader_train))
     print("Train batch shapes:", X_batch.shape, y_batch.shape)
 
+    model = torch.compile(model)
+
     fit(
         model,
         dataloader_train,

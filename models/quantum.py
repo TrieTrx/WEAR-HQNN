@@ -1,6 +1,5 @@
 import torch
 from torch import nn
-import pennylane as qp
 
 def Block(in_channels, out_channels, dropout=0.2) :
     return nn.Sequential(
@@ -45,7 +44,12 @@ class BasicEntanglerLayer(nn.Module) :
     @staticmethod
     def _build_cnot(n_qubits) :
         dim = 1 << n_qubits
-        pairs = [(i, (i + 1) % n_qubits) for i in range(n_qubits)]
+        if n_qubits == 1:
+            pairs = []
+        elif n_qubits == 2:
+            pairs = [(0, 1)]
+        else:
+            pairs = [(i, (i + 1) % n_qubits) for i in range(n_qubits)]
         perm = torch.empty(dim, dtype=torch.long)
         for x in range(dim) :
             y = x
@@ -91,7 +95,6 @@ class BasicEntanglerLayer(nn.Module) :
 class QuantumShallowDeepConvLSTM(nn.Module) :
     def __init__(self, num_classes, channel_hidden, lstm_hidden: int = 128, dropout=0.5, n_qubits=8, n_layers=3) :
         super().__init__()
-        self.qdev = qp.device("default.qubit", wires=1)
         self.num_classes = num_classes
         self.cnn1 = Block(1, channel_hidden)
         self.cnn2 = Block(channel_hidden, channel_hidden)
