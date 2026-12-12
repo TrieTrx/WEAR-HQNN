@@ -1,3 +1,4 @@
+import torch
 from torch import nn
 import pennylane as qp
 
@@ -9,15 +10,83 @@ def Block(in_channels, out_channels, dropout=0.2) :
         nn.Dropout2d(dropout),
     )
 
-def create_quantum_layer(n_qubits, n_layers, device_name="default.qubit") :
-    dev = qp.device(device_name, wires=n_qubits)
-    @qp.qnode(dev, interface="torch")
-    def qnode(inputs, weights):
-        qp.AngleEmbedding(inputs, wires=range(n_qubits), rotation="Y")
-        qp.BasicEntanglerLayers(weights, wires=range(n_qubits))
-        return [qp.expval(qp.PauliZ(wires=i)) for i in range(n_qubits)]
-    weight_shapes = {"weights": (n_layers, n_qubits)}
-    return qp.qnn.TorchLayer(qnode, weight_shapes)
+class AngleEmbedding(nn.Module) :
+    def __init__(self, rotation: str="Y") :
+        super().__init__();
+        self.rotation = rotation
+    def forward(self, x) :
+        B, n_qubits = x.shape
+        half_x = x * 0.5
+        c_in, s_in = torch.cos(half_x), torch.sin(half_x)
+        if self.rotation == "X" :
+            c_in = torch.complex(c_in, torch.zeros_like(c_in))
+            s_in = torch.complex(torch.zeros_like(s_in), -s_in)
+
+        state = torch.stack([c_in[:, 0], s_in[:, 0]], dim=-1) # (B, 2)
+        for q in range(1, n_qubits) :
+            q_vec = torch.stack([c_in[:, q], s_in[:, q]], dim=-1)
+            state = (state.unsqueeze(-1) * q_vec.unsqueeze(1)).reshape(B, -1)
+
+        if not state.is_complex() :
+            state = torch.complex(state, torch.zeros_like(state))
+        return state
+
+class BasicEntanglerLayer(nn.Module) :
+    def __init__(self, n_qubits, n_layers) :
+        super().__init__()
+        self.n_qubits = n_qubits
+        self.n_layers = n_layers
+        self.weights = nn.Parameter(
+            torch.empty(n_layers, n_qubits).uniform_(0.0, 2.0 * torch.pi)
+        )
+        self.angleEmbedding = AngleEmbedding(rotation="Y")
+        self.register_buffer("cnot_perm", self._build_cnot(n_qubits))
+        self.register_buffer("z_signs", self._build_z_signs(n_qubits))
+    @staticmethod
+    def _build_cnot(n_qubits) :
+        dim = 1 << n_qubits
+        pairs = [(i, (i + 1) % n_qubits) for i in range(n_qubits)]
+        perm = torch.empty(dim, dtype=torch.long)
+        for x in range(dim) :
+            y = x
+            for control, target in pairs :
+                ctrl_bit = (y >> (n_qubits - control - 1)) & 1
+                if ctrl_bit == 1 :
+                    y ^= (1 << (n_qubits - target - 1))
+            perm[y] = x
+        return perm
+    @staticmethod
+    def _build_z_signs(n_qubits) :
+        dim = 1 << n_qubits
+        indices = torch.arange(dim, dtype=torch.long).unsqueeze(1)
+        shifts = torch.arange(n_qubits - 1, -1, -1, dtype=torch.long).unsqueeze(0)
+        bits = (indices >> shifts) & 1
+        return 1.0 - 2.0 * bits.float()
+
+    def forward(self, x) :
+        B = x.shape[0]
+        state = self.angleEmbedding(x)
+
+        half_w = self.weights * 0.5
+        cos_w, sin_w = torch.cos(half_w), torch.sin(half_w)
+        for l in range(self.n_layers) :
+            for q in range(self.n_qubits) :
+                left = 1 << q
+                right = 1 << (self.n_qubits - q - 1)
+                state_bit = state.view(B, left, 2, right)
+                s0 = state_bit[:, :, 0, :]
+                s1 = state_bit[:, :, 1, :]
+                cw = cos_w[l, q]
+                sw = sin_w[l, q]
+                new_s0 = cw * s0 - 1j * sw * s1
+                new_s1 = cw * s1 - 1j * sw * s0
+                state = torch.stack([new_s0, new_s1], dim=2).reshape(B, -1)
+
+            state = state[:, self.cnot_perm]
+
+        probs = (state * state.conj()).real # (B, 2^n) 
+        return probs @ self.z_signs.to(probs.dtype)
+
 
 class QuantumShallowDeepConvLSTM(nn.Module) :
     def __init__(self, num_classes, channel_hidden, lstm_hidden: int = 128, dropout=0.5, n_qubits=8, n_layers=3) :
@@ -39,7 +108,7 @@ class QuantumShallowDeepConvLSTM(nn.Module) :
         self.dropout = nn.Dropout(dropout)
 
         self.proj = nn.Linear(lstm_hidden, n_qubits)
-        self.qlayer = create_quantum_layer(n_qubits, n_layers)
+        self.qlayer = BasicEntanglerLayer(n_qubits, n_layers)
 
         self.classifier = nn.Linear(n_qubits, num_classes)
 
