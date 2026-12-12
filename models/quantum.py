@@ -133,6 +133,7 @@ class QuantumShallowDeepConvLSTM(nn.Module) :
         x = self.dropout(lstm_out[:, -1, :])
 
         x = self.proj(x)
+        x = torch.sigmoid(x) * torch.pi
         x = self.qlayer(x)
 
         logits = self.classifier(x)
