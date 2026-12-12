@@ -27,6 +27,7 @@ def parse_args():
     )
     parser.add_argument("--epochs", type=int, default=5, help="Number of training epochs.")
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate.")
+    parser.add_argument("--qlr", type=float, default=1e-3, help="Learning rate.")
     parser.add_argument("--batch-size", type=int, default=32, help="Batch size.")
     return parser.parse_args()
 
@@ -65,6 +66,7 @@ def main():
         dataloader_val,
         epochs=args.epochs,
         lr=args.lr,
+        qlr=args.qlr,
     )
 
 

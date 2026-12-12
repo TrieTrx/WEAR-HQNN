@@ -108,6 +108,7 @@ def fit(
     val_loader=None,
     epochs=10,
     lr=1e-4,
+    qlr=1e-2,
     weight_decay=1e-6,
     device=None,
 ):
@@ -126,18 +127,20 @@ def fit(
             train_loader.dataset,
             num_classes,
             device
-        ),
+        ),  
         label_smoothing=0.1
     )
 
     # Normal loss for validation
     val_criterion = nn.CrossEntropyLoss()
 
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
-        lr=lr,
-        weight_decay=weight_decay,
-    )
+    classical_params = [p for n, p in model.named_parameters() if "qlayer" not in n]
+    quantum_params = [p for n, p in model.named_parameters() if "qlayer" in n]
+
+    optimizer = torch.optim.AdamW([
+        {"params": classical_params, "lr": lr, "weight_decay": weight_decay},
+        {"params": quantum_params,   "lr": qlr, "weight_decay": 0.0},
+    ])
 
     history = {
         "train_loss": [],
