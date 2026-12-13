@@ -118,6 +118,7 @@ def fit(
         )
 
     model = model.to(device)
+    model = torch.compile(model)
 
     num_classes = model.num_classes
 
