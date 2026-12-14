@@ -36,9 +36,9 @@ def main():
     args = parse_args()
 
     if args.model == "quantum":
-        model = QuantumShallowDeepConvLSTM(num_classes=19, channel_hidden=64, lstm_hidden=128)
+        model = QuantumShallowDeepConvLSTM(num_classes=19, channel_hidden=64, lstm_hidden=64)
     else:
-        model = ShallowDeepConvLSTM(num_classes=19, channel_hidden=64, lstm_hidden=128)
+        model = ShallowDeepConvLSTM(num_classes=19, channel_hidden=64, lstm_hidden=64)
 
     if args.mode == "dummy":
         X_dummy = torch.zeros(1, 100, 4, 3, dtype=torch.float32)

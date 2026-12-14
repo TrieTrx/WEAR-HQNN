@@ -117,9 +117,11 @@ class BasicEntanglerLayer(nn.Module) :
 class MultiHeadQuantumCircuit(nn.Module) :
     def __init__(self, n_qubits, n_layers, n_heads) :
         super().__init__()
+        self.n_qubits = n_qubits
         self.mhead = nn.ModuleList([BasicEntanglerLayer(n_qubits, n_layers) for l in range(n_heads)])
     def forward(self, x) :
-        return torch.cat([h(x) for h in self.mhead], dim=-1)
+        chunks = x.split(self.n_qubits, dim=-1)
+        return torch.cat([head(chunk) for head, chunk in zip(self.mhead, chunks)], dim=-1)
         
 
 class QuantumShallowDeepConvLSTM(nn.Module) :
@@ -140,7 +142,7 @@ class QuantumShallowDeepConvLSTM(nn.Module) :
         )
         self.dropout = nn.Dropout(dropout)
 
-        self.proj = nn.Linear(lstm_hidden, n_qubits)
+        self.proj = nn.Linear(lstm_hidden, n_qubits * n_heads)
         self.qlayer = MultiHeadQuantumCircuit(n_qubits, n_layers, n_heads)
 
         self.classifier = nn.Linear(n_qubits * n_heads, num_classes)
