@@ -1,4 +1,6 @@
 import argparse
+import csv
+from datetime import datetime
 from statistics import mean, stdev
 from pathlib import Path
 import torch
@@ -47,6 +49,26 @@ def create_model(model_name):
     return ShallowDeepConvLSTM(
         num_classes=19, channel_hidden=64, lstm_hidden=64
     )
+
+
+def save_logo_results(fold_metrics, model_name):
+    output_dir = Path(__file__).parent / "output"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    output_path = output_dir / f"logo_{model_name}_{timestamp}.csv"
+
+    accuracies = [accuracy for _, accuracy, _ in fold_metrics]
+    map_scores = [map_score for _, _, map_score in fold_metrics]
+    with output_path.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(["subject", "accuracy", "mAP"])
+        writer.writerows(fold_metrics)
+        writer.writerow(["mean", mean(accuracies), mean(map_scores)])
+        writer.writerow(
+            ["standard_deviation", stdev(accuracies), stdev(map_scores)]
+        )
+
+    return output_path
 
 
 def main():
@@ -127,6 +149,8 @@ def main():
         f"accuracy={mean(accuracies):.4f} ± {stdev(accuracies):.4f}, "
         f"mAP={mean(map_scores):.4f} ± {stdev(map_scores):.4f}"
     )
+    output_path = save_logo_results(fold_metrics, args.model)
+    print(f"LOGO results saved to {output_path}")
 
 
 if __name__ == "__main__":
