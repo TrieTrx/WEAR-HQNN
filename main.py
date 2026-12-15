@@ -1,8 +1,10 @@
 import argparse
 import csv
 from datetime import datetime
+import random
 from statistics import mean, stdev
 from pathlib import Path
+import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
@@ -32,7 +34,23 @@ def parse_args():
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate.")
     parser.add_argument("--qlr", type=float, default=1e-3, help="Learning rate.")
     parser.add_argument("--batch-size", type=int, default=32, help="Batch size.")
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for training; LOGO uses the same fold-specific seeds across models.",
+    )
     return parser.parse_args()
+
+
+def seed_everything(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
 
 def create_model(model_name):
@@ -51,11 +69,11 @@ def create_model(model_name):
     )
 
 
-def save_logo_results(fold_metrics, model_name):
+def save_logo_results(fold_metrics, model_name, seed):
     output_dir = Path(__file__).parent / "output"
     output_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    output_path = output_dir / f"logo_{model_name}_{timestamp}.csv"
+    output_path = output_dir / f"logo_{model_name}_seed{seed}_{timestamp}.csv"
 
     accuracies = [accuracy for _, accuracy, _ in fold_metrics]
     map_scores = [map_score for _, _, map_score in fold_metrics]
@@ -86,11 +104,15 @@ def main():
     filenames = sorted(path.name for path in data_path.glob("*.npz"))
 
     if args.mode == "fit":
+        seed_everything(args.seed)
         model = create_model(args.model)
         dataset_train = WearDataset(data_path, filenames[:-1], win=100, stride=50)
         dataset_val = WearDataset(data_path, filenames[-1:], win=100, stride=50)
         dataloader_train = DataLoader(
-            dataset_train, batch_size=args.batch_size, shuffle=True
+            dataset_train,
+            batch_size=args.batch_size,
+            shuffle=True,
+            generator=torch.Generator().manual_seed(args.seed),
         )
         dataloader_val = DataLoader(
             dataset_val, batch_size=args.batch_size, shuffle=False
@@ -111,12 +133,17 @@ def main():
 
     fold_metrics = []
     for fold, heldout_filename in enumerate(filenames, start=1):
+        fold_seed = args.seed + fold - 1
+        seed_everything(fold_seed)
         subject = Path(heldout_filename).stem
         train_filenames = [name for name in filenames if name != heldout_filename]
         dataset_train = WearDataset(data_path, train_filenames, win=100, stride=50)
         dataset_test = WearDataset(data_path, [heldout_filename], win=100, stride=50)
         dataloader_train = DataLoader(
-            dataset_train, batch_size=args.batch_size, shuffle=True
+            dataset_train,
+            batch_size=args.batch_size,
+            shuffle=True,
+            generator=torch.Generator().manual_seed(fold_seed),
         )
         dataloader_test = DataLoader(
             dataset_test, batch_size=args.batch_size, shuffle=False
@@ -149,7 +176,7 @@ def main():
         f"accuracy={mean(accuracies):.4f} ± {stdev(accuracies):.4f}, "
         f"mAP={mean(map_scores):.4f} ± {stdev(map_scores):.4f}"
     )
-    output_path = save_logo_results(fold_metrics, args.model)
+    output_path = save_logo_results(fold_metrics, args.model, args.seed)
     print(f"LOGO results saved to {output_path}")
 
 
