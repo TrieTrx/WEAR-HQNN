@@ -6,10 +6,7 @@ from torch.utils.data import DataLoader
 
 from wear_preprocessing.dataloader import WearDataset
 from models.classical import ShallowDeepConvLSTM
-from models.quantum import (
-    QuantumShallowDeepConvLSTM,
-    QuantumShallowDeepConvLSTMSEL,
-)
+from models.quantum import QuantumShallowDeepConvLSTM
 from train import fit
 
 
@@ -25,7 +22,7 @@ def parse_args():
     parser.add_argument(
         "--model",
         type=str,
-        choices=["quantum", "quantum-sel", "classical"],
+        choices=["quantum", "classical"],
         default="quantum",
         help="Which model architecture to use.",
     )
@@ -39,10 +36,6 @@ def parse_args():
 def create_model(model_name):
     if model_name == "quantum":
         return QuantumShallowDeepConvLSTM(
-            num_classes=19, channel_hidden=64, lstm_hidden=64
-        )
-    if model_name == "quantum-sel":
-        return QuantumShallowDeepConvLSTMSEL(
             num_classes=19, channel_hidden=64, lstm_hidden=64
         )
     return ShallowDeepConvLSTM(
