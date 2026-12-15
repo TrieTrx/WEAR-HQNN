@@ -6,7 +6,7 @@ from torch.utils.data import DataLoader
 
 from wear_preprocessing.dataloader import WearDataset
 from models.classical import ShallowDeepConvLSTM
-from models.quantum import QuantumShallowDeepConvLSTM
+from models.quantum import QuantumSELShallowDeepConvLSTM, QuantumShallowDeepConvLSTM
 from train import fit
 
 
@@ -22,9 +22,9 @@ def parse_args():
     parser.add_argument(
         "--model",
         type=str,
-        choices=["quantum", "classical"],
+        choices=["quantum", "quantum-sel", "classical"],
         default="quantum",
-        help="Which model architecture to use.",
+        help="Which model architecture to use (quantum-sel uses a Strongly Entangling Layer).",
     )
     parser.add_argument("--epochs", type=int, default=5, help="Number of training epochs.")
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate.")
@@ -34,9 +34,15 @@ def parse_args():
 
 
 def create_model(model_name):
-    if model_name == "quantum":
-        return QuantumShallowDeepConvLSTM(
-            num_classes=19, channel_hidden=64, lstm_hidden=64
+    quantum_models = {
+        "quantum": QuantumShallowDeepConvLSTM,
+        "quantum-sel": QuantumSELShallowDeepConvLSTM,
+    }
+    if model_name in quantum_models:
+        return quantum_models[model_name](
+            num_classes=19,
+            channel_hidden=64,
+            lstm_hidden=64,
         )
     return ShallowDeepConvLSTM(
         num_classes=19, channel_hidden=64, lstm_hidden=64

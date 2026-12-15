@@ -114,17 +114,120 @@ class BasicEntanglerLayer(nn.Module) :
         probs = state_re.square() + state_im.square()
         return probs @ self.z_signs.to(probs.dtype)
 
-class MultiHeadQuantumCircuit(nn.Module) :
-    def __init__(self, n_qubits, n_layers, n_heads) :
+class StronglyEntanglingLayer(nn.Module) :
+    def __init__(self, n_qubits, n_layers) :
         super().__init__()
         self.n_qubits = n_qubits
-        self.mhead = nn.ModuleList([BasicEntanglerLayer(n_qubits, n_layers) for l in range(n_heads)])
+        self.n_layers = n_layers
+        self.weights = nn.Parameter(
+            torch.empty(n_layers, n_qubits, 3).uniform_(0.0, 2.0 * torch.pi)
+        )
+        self.angleEmbedding = AngleEmbedding(rotation="Y")
+        self.register_buffer("z_signs", BasicEntanglerLayer._build_z_signs(n_qubits))
+
+        dim = 1 << n_qubits
+        pairs = [
+            (wire, (wire + 1) % n_qubits)
+            for wire in range(n_qubits)
+        ] if n_qubits > 1 else []
+        permutations = []
+        for control, target in pairs:
+            indices = torch.arange(dim, dtype=torch.long)
+            control_bits = (indices >> (n_qubits - control - 1)) & 1
+            permutations.append(
+                indices ^ (control_bits << (n_qubits - target - 1))
+            )
+        self.register_buffer(
+            "cnot_permutations",
+            torch.stack(permutations) if permutations else torch.empty((0, dim), dtype=torch.long),
+        )
+
+    def _apply_rz(self, state_re, state_im, wire, angle) :
+        batch_size = state_re.shape[0]
+        left = 1 << wire
+        right = 1 << (self.n_qubits - wire - 1)
+        state_re_bit = state_re.view(batch_size, left, 2, right)
+        state_im_bit = state_im.view(batch_size, left, 2, right)
+        c = torch.cos(angle * 0.5)
+        s = torch.sin(angle * 0.5)
+
+        s0_re = state_re_bit[:, :, 0, :]
+        s1_re = state_re_bit[:, :, 1, :]
+        s0_im = state_im_bit[:, :, 0, :]
+        s1_im = state_im_bit[:, :, 1, :]
+        new_s0_re = c * s0_re + s * s0_im
+        new_s0_im = c * s0_im - s * s0_re
+        new_s1_re = c * s1_re - s * s1_im
+        new_s1_im = c * s1_im + s * s1_re
+
+        state_re = torch.stack([new_s0_re, new_s1_re], dim=2).reshape(batch_size, -1)
+        state_im = torch.stack([new_s0_im, new_s1_im], dim=2).reshape(batch_size, -1)
+        return state_re, state_im
+
+    def _apply_ry(self, state_re, state_im, wire, angle) :
+        batch_size = state_re.shape[0]
+        left = 1 << wire
+        right = 1 << (self.n_qubits - wire - 1)
+        state_re_bit = state_re.view(batch_size, left, 2, right)
+        state_im_bit = state_im.view(batch_size, left, 2, right)
+        c = torch.cos(angle * 0.5)
+        s = torch.sin(angle * 0.5)
+
+        s0_re = state_re_bit[:, :, 0, :]
+        s1_re = state_re_bit[:, :, 1, :]
+        s0_im = state_im_bit[:, :, 0, :]
+        s1_im = state_im_bit[:, :, 1, :]
+        new_s0_re = c * s0_re - s * s1_re
+        new_s0_im = c * s0_im - s * s1_im
+        new_s1_re = s * s0_re + c * s1_re
+        new_s1_im = s * s0_im + c * s1_im
+
+        state_re = torch.stack([new_s0_re, new_s1_re], dim=2).reshape(batch_size, -1)
+        state_im = torch.stack([new_s0_im, new_s1_im], dim=2).reshape(batch_size, -1)
+        return state_re, state_im
+
+    def forward(self, x) :
+        state_re, state_im = self.angleEmbedding(x)
+
+        for layer in range(self.n_layers) :
+            for wire in range(self.n_qubits) :
+                phi, theta, omega = self.weights[layer, wire]
+                state_re, state_im = self._apply_rz(state_re, state_im, wire, phi)
+                state_re, state_im = self._apply_ry(state_re, state_im, wire, theta)
+                state_re, state_im = self._apply_rz(state_re, state_im, wire, omega)
+
+            for permutation in self.cnot_permutations:
+                state_re = state_re[:, permutation]
+                state_im = state_im[:, permutation]
+
+        probs = state_re.square() + state_im.square()
+        return probs @ self.z_signs.to(probs.dtype)
+
+class MultiHeadQuantumCircuit(nn.Module) :
+    def __init__(self, n_qubits, n_layers, n_heads, quantum_layer="basic") :
+        super().__init__()
+        self.n_qubits = n_qubits
+        layer_types = {
+            "basic": BasicEntanglerLayer,
+            "sel": StronglyEntanglingLayer,
+        }
+        if quantum_layer not in layer_types:
+            raise ValueError(
+                f"Unsupported quantum layer {quantum_layer!r}; "
+                f"choose from {', '.join(layer_types)}."
+            )
+        layer_class = layer_types[quantum_layer]
+        self.mhead = nn.ModuleList(
+            [layer_class(n_qubits, n_layers) for _ in range(n_heads)]
+        )
     def forward(self, x) :
         chunks = x.split(self.n_qubits, dim=-1)
         return torch.cat([head(chunk) for head, chunk in zip(self.mhead, chunks)], dim=-1)
         
 
 class QuantumShallowDeepConvLSTM(nn.Module) :
+    quantum_layer = "basic"
+
     def __init__(self, num_classes, channel_hidden, lstm_hidden: int = 128, dropout=0.5, n_qubits=8, n_layers=3, n_heads=4) :
         super().__init__()
         self.num_classes = num_classes
@@ -143,7 +246,9 @@ class QuantumShallowDeepConvLSTM(nn.Module) :
         self.dropout = nn.Dropout(dropout)
 
         self.proj = nn.Linear(lstm_hidden, n_qubits * n_heads)
-        self.qlayer = MultiHeadQuantumCircuit(n_qubits, n_layers, n_heads)
+        self.qlayer = MultiHeadQuantumCircuit(
+            n_qubits, n_layers, n_heads, quantum_layer=self.quantum_layer
+        )
 
         self.classifier = nn.Linear(n_qubits * n_heads, num_classes)
 
@@ -170,3 +275,7 @@ class QuantumShallowDeepConvLSTM(nn.Module) :
 
         logits = self.classifier(x)
         return logits
+
+
+class QuantumSELShallowDeepConvLSTM(QuantumShallowDeepConvLSTM) :
+    quantum_layer = "sel"
