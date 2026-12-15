@@ -52,7 +52,6 @@ python-dateutil==4.0.0
 pyzmq==27.3.0
 requests==2.34.2
 rustworkx==0.18.1
-scikit-learn==1.9.1
 scipy==1.18.1
 scipy-openblas32==0.3.34.481.3
 setuptools==78.1.0

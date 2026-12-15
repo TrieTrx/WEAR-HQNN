@@ -3,7 +3,33 @@ import torch.nn as nn
 import torch.nn.functional as F
 import time
 
-from sklearn.metrics import average_precision_score
+
+@torch.no_grad()
+def macro_average_precision(targets, probabilities):
+    class_scores = []
+    for class_index in range(probabilities.shape[1]):
+        scores = probabilities[:, class_index]
+        labels = targets[:, class_index].to(torch.bool)
+        sorted_scores, order = scores.sort(descending=True)
+        sorted_labels = labels[order].to(torch.float32)
+
+        cumulative_true_positives = sorted_labels.cumsum(dim=0)
+        group_ends = torch.ones_like(sorted_scores, dtype=torch.bool)
+        group_ends[:-1] = sorted_scores[:-1] != sorted_scores[1:]
+        end_indices = group_ends.nonzero(as_tuple=True)[0]
+
+        true_positives_at_ends = cumulative_true_positives[end_indices]
+        group_true_positives = torch.diff(
+            true_positives_at_ends,
+            prepend=true_positives_at_ends.new_zeros(1),
+        )
+        precision_at_ends = true_positives_at_ends / (end_indices + 1)
+        average_precision = (
+            precision_at_ends * group_true_positives
+        ).sum() / labels.sum().clamp_min(1)
+        class_scores.append(average_precision)
+
+    return torch.stack(class_scores).mean().item()
 
 
 def train(model, dataloader, optimizer, criterion, device):
@@ -63,20 +89,11 @@ def evaluate(model, dataloader, criterion, device):
     all_probs = torch.cat(all_probs)
     all_y = torch.cat(all_y)
 
-    # Convert labels to one-hot representation
-    # (N,) -> (N, num_classes)
     y_onehot = F.one_hot(
         all_y,
         num_classes=all_probs.shape[1]
-    ).numpy()
-
-    # Macro mAP:
-    # calculate AP for every class, then average them
-    map_score = average_precision_score(
-        y_onehot,
-        all_probs.numpy(),
-        average="macro"
     )
+    map_score = macro_average_precision(y_onehot, all_probs)
 
     return total_loss / total, correct / total, map_score
 
