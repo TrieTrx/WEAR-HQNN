@@ -89,6 +89,51 @@ def save_logo_results(fold_metrics, model_name, seed):
     return output_path
 
 
+def save_training_history(history_runs, mode, model_name, seed):
+    output_dir = Path(__file__).parent / "output"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    output_path = output_dir / (
+        f"{mode}_history_{model_name}_seed{seed}_{timestamp}.csv"
+    )
+    fieldnames = [
+        "fold",
+        "subject",
+        "seed",
+        "epoch",
+        "train_loss",
+        "train_acc",
+        "val_loss",
+        "val_acc",
+        "val_map",
+        "epoch_time",
+        "total_time",
+    ]
+
+    with output_path.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
+        writer.writeheader()
+        for fold, subject, fold_seed, history in history_runs:
+            for epoch, train_loss in enumerate(history["train_loss"], start=1):
+                writer.writerow(
+                    {
+                        "fold": fold,
+                        "subject": subject,
+                        "seed": fold_seed,
+                        "epoch": epoch,
+                        "train_loss": train_loss,
+                        "train_acc": history["train_acc"][epoch - 1],
+                        "val_loss": history["val_loss"][epoch - 1],
+                        "val_acc": history["val_acc"][epoch - 1],
+                        "val_map": history["val_map"][epoch - 1],
+                        "epoch_time": history["epoch_time"][epoch - 1],
+                        "total_time": history["total_time"],
+                    }
+                )
+
+    return output_path
+
+
 def main():
     args = parse_args()
 
@@ -121,7 +166,7 @@ def main():
         X_batch, y_batch = next(iter(dataloader_train))
         print("Train batch shapes:", X_batch.shape, y_batch.shape)
 
-        fit(
+        _, history = fit(
             model,
             dataloader_train,
             dataloader_val,
@@ -129,9 +174,17 @@ def main():
             lr=args.lr,
             qlr=args.qlr,
         )
+        history_path = save_training_history(
+            [(None, Path(filenames[-1]).stem, args.seed, history)],
+            args.mode,
+            args.model,
+            args.seed,
+        )
+        print(f"Training history saved to {history_path}")
         return
 
     fold_metrics = []
+    history_runs = []
     for fold, heldout_filename in enumerate(filenames, start=1):
         fold_seed = args.seed + fold - 1
         seed_everything(fold_seed)
@@ -158,6 +211,7 @@ def main():
             lr=args.lr,
             qlr=args.qlr,
         )
+        history_runs.append((fold, subject, fold_seed, history))
         fold_metrics.append(
             (
                 subject,
@@ -178,6 +232,10 @@ def main():
     )
     output_path = save_logo_results(fold_metrics, args.model, args.seed)
     print(f"LOGO results saved to {output_path}")
+    history_path = save_training_history(
+        history_runs, args.mode, args.model, args.seed
+    )
+    print(f"LOGO training history saved to {history_path}")
 
 
 if __name__ == "__main__":

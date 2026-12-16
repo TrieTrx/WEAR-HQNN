@@ -19,3 +19,5 @@ the same shuffle order across model choices. For example, run
 a timestamped CSV in the project-root `output/` directory, with the base seed
 in the filename. The CSV contains final-epoch accuracy and mAP for each
 held-out subject, followed by the across-subject mean and standard deviation.
+Both `fit` and LOGO runs also save an epoch-by-epoch history CSV there with
+training and validation loss, accuracy, mAP, and timing metrics.
